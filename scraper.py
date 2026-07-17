@@ -31,6 +31,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -96,6 +97,43 @@ def _guess_location(text):
     return _clean(match.group(1)) if match else "Not specified"
 
 
+# Paths that are almost never a real, individual listing - if a resolved
+# link's path matches one of these (after stripping trailing slashes), we
+# throw the whole item away rather than show a misleading "just the
+# homepage" link. This is what was causing links to look like bare
+# "lawctopus.com" - a stray anchor (logo, breadcrumb, "read more" pointing
+# at a category page, etc.) was being picked up instead of the actual post.
+_BAD_PATH_PATTERNS = (
+    "", "/", "/internships", "/tags/internship", "/law-schools/internships",
+    "/internships/legal-internship", "/category/opportunities-events",
+    "/category/opportunities-events/internships-small-projects",
+)
+
+
+def _resolve_link(page_url, href):
+    """
+    Turn a possibly-relative href into a safe absolute URL, or return None
+    if it doesn't actually look like a distinct listing page.
+    """
+    if not href:
+        return None
+    href = href.strip()
+    if not href or href.startswith("#") or href.lower().startswith("javascript:"):
+        return None
+
+    absolute = urljoin(page_url, href)
+    parsed = urlparse(absolute)
+    path = parsed.path.rstrip("/")
+
+    if path in _BAD_PATH_PATTERNS:
+        return None
+    # Reject anything that's just "/page/2" style pagination too.
+    if re.fullmatch(r"/page/\d+", path):
+        return None
+
+    return absolute
+
+
 # --------------------------------------------------------------------------
 # Source: Lawctopus
 # --------------------------------------------------------------------------
@@ -123,7 +161,7 @@ def scrape_lawctopus(max_pages=2):
             if not link_tag:
                 continue
             title = _clean(link_tag.get_text())
-            link = link_tag.get("href", "").strip()
+            link = _resolve_link(url, link_tag.get("href", ""))
             if not title or not link:
                 continue
             results.append({
@@ -155,13 +193,15 @@ def scrape_livelaw():
     results = []
     cards = soup.select("h3 a, h2 a, .card-title a")
     seen = set()
+    dropped = 0
     for a in cards:
         title = _clean(a.get_text())
-        link = a.get("href", "").strip()
-        if not title or not link or link in seen:
+        link = _resolve_link(url, a.get("href", ""))
+        if not title or not link:
+            dropped += 1
             continue
-        if not link.startswith("http"):
-            link = "https://www.livelaw.in" + link
+        if link in seen:
+            continue
         seen.add(link)
         results.append({
             "title": title,
@@ -174,6 +214,8 @@ def scrape_livelaw():
             "source": "LiveLaw",
             "posted_date": "",
         })
+    if dropped:
+        log.info("LiveLaw: dropped %d entries with invalid/home links", dropped)
     log.info("LiveLaw: %d listings", len(results))
     return results
 
@@ -188,17 +230,23 @@ def scrape_legally_india():
         return []
     soup = BeautifulSoup(resp.text, "lxml")
     results = []
+    dropped = 0
     items = soup.select("article, .views-row, .node")
     for item in items:
-        link_tag = item.select_one("a")
+        # Prefer a heading-level link first - the plain "first <a> in this
+        # block" approach was the actual bug: it often grabbed a logo or
+        # wrapper link pointing at the homepage instead of the listing.
+        link_tag = (
+            item.select_one("h2 a, h3 a, .title a, .node-title a")
+            or item.select_one("a")
+        )
         if not link_tag:
             continue
         title = _clean(link_tag.get_text())
-        link = link_tag.get("href", "").strip()
+        link = _resolve_link(url, link_tag.get("href", ""))
         if not title or not link:
+            dropped += 1
             continue
-        if not link.startswith("http"):
-            link = "https://www.legallyindia.com" + link
         results.append({
             "title": title,
             "organization": "",
@@ -210,6 +258,8 @@ def scrape_legally_india():
             "source": "Legally India",
             "posted_date": "",
         })
+    if dropped:
+        log.info("Legally India: dropped %d entries with invalid/home links", dropped)
     log.info("Legally India: %d listings", len(results))
     return results
 
@@ -242,8 +292,11 @@ def scrape_internshala():
             loc = item.get("jobLocation") or {}
             addr = (loc.get("address") or {}) if isinstance(loc, dict) else {}
             location = _clean(addr.get("addressLocality", "")) or "Not specified"
-            link = item.get("url", url)
-            if title:
+            # Important: do NOT fall back to the listing page's own URL here.
+            # If a posting has no "url" field, skip it - showing the category
+            # page as if it were the posting is the exact bug we're fixing.
+            link = _resolve_link(url, item.get("url", ""))
+            if title and link:
                 results.append({
                     "title": title,
                     "organization": org,
@@ -265,9 +318,9 @@ def scrape_internshala():
             if not link_tag or not title_tag:
                 continue
             title = _clean(title_tag.get_text())
-            link = link_tag.get("href", "")
-            if not link.startswith("http"):
-                link = "https://internshala.com" + link
+            link = _resolve_link(url, link_tag.get("href", ""))
+            if not title or not link:
+                continue
             results.append({
                 "title": title,
                 "organization": "",
@@ -304,6 +357,26 @@ def dedupe(listings):
     return unique
 
 
+def _drop_homepage_links(listings):
+    """
+    Final safety net: even after per-source fixes, make sure nothing with
+    a bare homepage/category-root link (i.e. not an actual individual
+    listing) ever makes it into data.json.
+    """
+    kept = []
+    dropped = 0
+    for item in listings:
+        link = item.get("link", "")
+        path = urlparse(link).path.rstrip("/")
+        if path in _BAD_PATH_PATTERNS:
+            dropped += 1
+            continue
+        kept.append(item)
+    if dropped:
+        log.warning("Dropped %d listing(s) with a homepage/root-only link at the final check", dropped)
+    return kept
+
+
 def main():
     all_listings = []
     source_status = {}
@@ -320,6 +393,7 @@ def main():
         time.sleep(REQUEST_DELAY_SECONDS)
 
     all_listings = dedupe(all_listings)
+    all_listings = _drop_homepage_links(all_listings)
 
     output = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
