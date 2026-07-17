@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-07-17T00:00:00+00:00",
+  "total_count": 6,
+  "source_status": {
+    "note": "This is placeholder seed data. It will be replaced automatically the first time the GitHub Action runs (within 30 minutes of setup)."
+  },
+  "internships": [
+    {
+      "title": "Litigation Internship @ Delhi High Court Chamber [1 Month; Stipend Rs. 10k]",
+      "organization": "Independent Chamber Practice",
+      "location": "New Delhi",
+      "stipend": "RS. 10K",
+      "deadline": "Rolling",
+      "duration": "1 Month",
+      "link": "https://www.lawctopus.com/",
+      "source": "Lawctopus",
+      "posted_date": "2026-07-01"
+    },
+    {
+      "title": "Legal Research Internship @ Corporate Law Firm, Remote [2 Months; Unpaid]",
+      "organization": "Corporate Law Firm",
+      "location": "Remote",
+      "stipend": "Unpaid",
+      "deadline": "Rolling",
+      "duration": "2 Months",
+      "link": "https://www.legallyindia.com/",
+      "source": "Legally India",
+      "posted_date": "2026-07-05"
+    },
+    {
+      "title": "Internship Opportunity @ NGO Legal Aid Cell, Mumbai [Stipend Rs. 5k]",
+      "organization": "Legal Aid Cell",
+      "location": "Mumbai",
+      "stipend": "RS. 5K",
+      "deadline": "Rolling",
+      "duration": "6 Weeks",
+      "link": "https://www.livelaw.in/",
+      "source": "LiveLaw",
+      "posted_date": "2026-07-08"
+    },
+    {
+      "title": "Legal Intern - Contract Drafting, Bangalore",
+      "organization": "Tech Startup Legal Team",
+      "location": "Bangalore",
+      "stipend": "Not specified",
+      "deadline": "See listing",
+      "duration": "3 Months",
+      "link": "https://internshala.com/internships/legal-internship",
+      "source": "Internshala",
+      "posted_date": "2026-07-10"
+    },
+    {
+      "title": "Internship @ Chandigarh District Court Advocate [Stipend Not Disclosed]",
+      "organization": "District Court Advocate",
+      "location": "Chandigarh",
+      "stipend": "Not specified",
+      "deadline": "Rolling",
+      "duration": "1 Month",
+      "link": "https://www.lawctopus.com/",
+      "source": "Lawctopus",
+      "posted_date": "2026-07-11"
+    },
+    {
+      "title": "Research Internship @ Human Rights Law Network, Remote [Unpaid]",
+      "organization": "Human Rights Law Network",
+      "location": "Remote",
+      "stipend": "Unpaid",
+      "deadline": "Rolling",
+      "duration": "2 Months",
+      "link": "https://www.legallyindia.com/",
+      "source": "Legally India",
+      "posted_date": "2026-07-12"
+    }
+  ]
+}
